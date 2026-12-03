@@ -13,9 +13,9 @@
 
 部分 skill 也會給 Claude Code 以外的 agent 讀，以下寫法以跨工具都成立為準。
 
-- **觸發資訊**：description 前 200 字元寫用途與觸發詞。`when_to_use` 是 Claude Code 專屬欄位，其他 agent 只讀 `name` 與 `description`，觸發資訊不能只放在 `when_to_use`。
+- **觸發資訊**：description 開頭先寫用途與關鍵觸發詞，總長不超過 1,024 字元（[Agent Skills 規格](https://agentskills.io/specification)的上限）。Claude Code 的 skill 清單把 description 與 `when_to_use` 合併後超過 1,536 字元會從尾端截斷，skill 一多時還會先拿掉最少用的 skill 的 description（見 [Skills 文件](https://code.claude.com/docs/en/skills)），寫在後段的觸發詞可能看不到。`when_to_use` 是 Claude Code 專屬欄位，其他 agent 只讀 `name` 與 `description`，觸發資訊不能只放在 `when_to_use`。
 - **長度**：SKILL.md 本文以少於 500 行、5k token 為目標（Anthropic 的撰寫建議，不是硬上限），超過就把只在特定情況用得到的內容搬到 references/。Claude Code 壓縮對話後每個 skill 只重貼本文前段，核心流程與陷阱放前面。
-- **references**：超過 100 行的參考檔在檔頭加目錄；SKILL.md 直接指向每一份參考檔，不讓某份參考檔只能透過另一份參考檔找到。
+- **references**：超過 100 行的參考檔在檔頭列出各節（`## 目錄` 清單或一句「各節依序：…」都可以），讓 agent 只讀開頭幾行就知道整份涵蓋什麼；SKILL.md 直接指向每一份參考檔，不讓某份參考檔只能透過另一份參考檔找到。
 - **不寫死模型與時點**：不寫具體模型名與版本，用相對層級描述（主對話模型、最低階可用模型這類）；落款範例寫「行銷名稱而非 model id」。日期、量測數字與事件經過不放執行指引，放 references 的設計紀錄或 commit message。
 - **frontmatter**：以 Agent Skills 開放規格的六個欄位為主（`name`、`description`、`license`、`compatibility`、`metadata`、`allowed-tools`）；加 Claude Code 專屬欄位時，接受其他 agent 會忽略它。
 
