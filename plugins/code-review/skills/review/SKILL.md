@@ -23,6 +23,8 @@ allowed-tools:
   - Bash(gh *)
   - Bash(mktemp *)
   - Bash(rmdir *)
+  - Bash(printf *)
+  - Bash(grep *)
   - AskUserQuestion
 ---
 
@@ -49,7 +51,7 @@ allowed-tools:
 ### 互動模式（系統環境為 `interactive`）
 
 - 分析完成後如有疑問，使用 AskUserQuestion 工具
-- 任何修正或刪除操作前必須先詢問使用者確認
+- 任何修正或刪除操作前必須先詢問使用者確認。例外：本場在階段 2 建立的臨時目錄，由階段 6 照檢查步驟直接清理，不需詢問；其他刪除照樣先問
 
 ## 詳細步驟
 
@@ -116,10 +118,10 @@ gh pr view <number> --json baseRefName,headRefName,headRefOid,mergeable
 
 不動使用者目前的工作目錄。
 
-1. 建立本場專用的臨時目錄，記下印出的絕對路徑當作 `<review_dir>`（`mktemp` 每次產生不同路徑；shell 變數不會跨指令保留，後續指令直接寫這個路徑）：
+1. 建立本場專用的臨時目錄，記下印出的絕對路徑當作 `<review_dir>`（`mktemp` 每次產生不同路徑；shell 變數不會跨指令保留，後續指令直接寫這個路徑）。暫存目錄先用 `pwd -P` 轉成完整路徑，印出的路徑才會跟 `git worktree list` 顯示的一致（macOS 的 `/var` 實際是 `/private/var`，`TMPDIR` 結尾的斜線也會造成 `//`），階段 6 清理前要靠這個比對：
 
    ```bash
-   mktemp -d "${TMPDIR:-/tmp}/review-pr-<number>-XXXXXX"
+   mktemp -d "$(cd "${TMPDIR:-/tmp}" && pwd -P)/review-pr-<number>-XXXXXX"
    ```
 
 2. 先建立空的 worktree，再在 worktree 裡 fetch 與 checkout，三步串在同一條指令。fetch 寫在 worktree 自己的 `FETCH_HEAD`，同一個 repo 同時有別場審查也不會互相覆蓋；任一步失敗就停止並跳到階段 6 清理，不要沿用任何先前留下的 `FETCH_HEAD`。
@@ -136,7 +138,7 @@ gh pr view <number> --json baseRefName,headRefName,headRefOid,mergeable
    git worktree add --detach --no-checkout <review_dir> && git -C <review_dir> fetch origin pull/<number>/head && git -C <review_dir> checkout --detach FETCH_HEAD
    ```
 
-3. 確認 checkout 的是這個 PR 的最新 head：merge result 用 `git -C <review_dir> rev-parse HEAD^2`，PR branch 用 `git -C <review_dir> rev-parse HEAD`，結果要等於 `headRefOid`。不相符代表 PR 在查詢後又被推了新 commit，清理本場目錄後從 `gh pr view` 重來一次；重來仍不相符（GitHub 的 merge result 可能還沒重算），改走 PR branch 流程，並在 review body 寫「合併狀態尚未確定」。
+3. 確認 checkout 的是這個 PR 的最新 head：merge result 用 `git -C <review_dir> rev-parse HEAD^2`，PR branch 用 `git -C <review_dir> rev-parse HEAD`，結果要等於 `headRefOid`。不相符代表 PR 在查詢後又被推了新 commit，清理本場目錄後從 `gh pr view` 重來一次，重來時重新執行步驟 1 建立新的臨時目錄，之後只以新路徑為準；重來仍不相符（GitHub 的 merge result 可能還沒重算），改走 PR branch 流程：在同一個臨時目錄裡 `git -C <review_dir> fetch origin pull/<number>/head && git -C <review_dir> checkout --detach FETCH_HEAD`，並在 review body 寫「合併狀態尚未確定」。
 
 4. 查看變更差異：
 
@@ -292,7 +294,7 @@ Badge URL：
 - `commit_id` 使用階段 2 記錄的 `headRefOid`（不是 `baseRefOid`）
 - HEREDOC 使用單引號 `'EOF'` 形式，內容不要跳脫（不要用 `\"` 或 `` \` ``），以使特殊字元在 GitHub 正確顯示
 - Line comments 只能在 diff 範圍內，否則 HTTP 422
-- 模型名稱填行銷名稱而非 model id（例如 `Claude Opus 5.5`，不寫 `claude-opus-5-5`），無法確定填 `unknown model`；版本取自環境資訊
+- 模型名稱填當下實際模型的行銷名稱（產品名加版本號），不寫 API 用的 model id，無法確定填 `unknown model`；版本取自環境資訊
 - `MERGEABLE` 時省略警告和分隔線；兩種警告只會出現其中一種
 - 無問題時 body 以「無發現嚴重問題」開頭
 
@@ -346,17 +348,32 @@ EOF
 
 ### 階段 6: 還原環境（僅互動模式 + PR review 模式）
 
-清理本場在階段 2 建立的 `<review_dir>`。審查完成、中途失敗或被取消都要做。使用者的工作目錄沒有被動過，不需要切回分支或還原 stash。
+清理本場在階段 2 建立的 `<review_dir>`。審查完成或中途失敗都要做。使用者的工作目錄沒有被動過，不需要切回分支或還原 stash。
+
+使用者按 Esc 中斷時這一步不會執行，臨時目錄會留下，下一場審查也不會自動清掉。使用者要清時，用 `git worktree list` 找出 `review-pr-*` 列給他確認，再對每個路徑照下面的步驟清理；`git worktree prune` 只清目錄已不存在的登記，可以直接執行。
 
 只處理本場 `mktemp` 印出的那一個路徑；其他 `review-pr-*` 目錄與其他 worktree 可能屬於另一場進行中的審查，看起來像殘留也不碰。
 
-1. 先移除 worktree。`worktree add` 成功過（包含之後 fetch 或 checkout 失敗）就會在這步清掉；不必先用 `git worktree list` 比對路徑，macOS 上 `mktemp` 印出的 `/var/...` 與 list 顯示的 `/private/var/...` 字串不同，比對會誤判。
+1. 確認路徑是本場建立的格式：結尾是 `review-pr-<number>-` 加 6 碼隨機字串。沒有印出路徑就是不符，停下來回報，不刪：
 
    ```bash
+   printf '%s\n' "<review_dir>" | grep -xE '.*/review-pr-<number>-[A-Za-z0-9]{6}'
+   ```
+
+2. 確認它是不是這個 repo 登記的 worktree：
+
+   ```bash
+   git worktree list --porcelain | grep -xF "worktree <review_dir>"
+   ```
+
+3. 有印出那一行，先試不強制的移除；第一行失敗、訊息是「contains modified or untracked files」（中文介面為「包含修改或未追蹤的檔案」）時，才跑第二行改用 `--force`，例如 fetch 失敗、目錄還沒 checkout 的情況。其他原因失敗（例如被鎖住）就停下來回報路徑：
+
+   ```bash
+   git worktree remove <review_dir>
    git worktree remove --force <review_dir>
    ```
 
-2. 上一步回報 `<review_dir>` 不是 worktree（`worktree add` 失敗或還沒執行到），目錄是本場建立的空目錄，改用：
+4. 沒有印出那一行，代表 `worktree add` 沒有成功，目錄是本場建立的空目錄，改用：
 
    ```bash
    rmdir <review_dir>
