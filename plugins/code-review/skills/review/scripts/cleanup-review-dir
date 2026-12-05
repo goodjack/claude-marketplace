@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# 清理 make-review-dir 建立的臨時目錄。在使用者的 repo 目錄下執行。
+# 用法：cleanup-review-dir <review_dir> <PR 編號>
+#
+# 只刪通過檢查的目錄：路徑必須是 make-review-dir 會產生的格式（暫存目錄底下的
+# review-pr-<編號>-六碼隨機字串）。任何檢查不符就以非 0 結束並印出原因，不刪任何東西。
+# - 是這個 repo 登記的 worktree：`git worktree remove --force`。裡面只有本場 checkout 的內容；
+#   被鎖住的 worktree 單一個 --force 仍會拒絕，這時停下來回報，不改用 -f -f。
+# - 不是 worktree（worktree add 沒成功）：用 rmdir 刪空目錄；不是空的就停下來回報，不用 rm -rf。
+# - 目錄已不存在、也沒有登記：沒有東西要清，直接結束。
+set -uo pipefail
+
+dir="${1:-}"
+number="${2:-}"
+
+fail() { echo "未清理：$1" >&2; exit 1; }
+
+if [ -z "$dir" ] || ! [[ "$number" =~ ^[0-9]+$ ]]; then
+  echo "用法：cleanup-review-dir <review_dir> <PR 編號>" >&2
+  exit 2
+fi
+
+base="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+name="${dir##*/}"
+[ "${dir%/*}" = "$base" ] || fail "$dir 不在暫存目錄 $base 底下"
+[[ "$name" =~ ^review-pr-${number}-[A-Za-z0-9]{6}$ ]] \
+  || fail "$dir 不是 review-pr-$number-加六碼隨機字串的格式"
+
+git rev-parse --git-dir >/dev/null 2>&1 || fail "目前目錄不在 git repo 裡，無法確認 worktree 登記"
+
+if git worktree list --porcelain | grep -qxF "worktree $dir"; then
+  git worktree remove --force "$dir" || fail "git worktree remove 失敗（例如被鎖住），請手動確認 $dir"
+elif [ -d "$dir" ]; then
+  rmdir "$dir" || fail "$dir 不是 worktree、也不是空目錄"
+else
+  echo "已不存在：$dir"
+  exit 0
+fi
+
+echo "已清理：$dir"

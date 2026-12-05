@@ -21,10 +21,6 @@ allowed-tools:
   - Bash(${CLAUDE_SKILL_DIR}/scripts/*)
   - Bash(git *)
   - Bash(gh *)
-  - Bash(mktemp *)
-  - Bash(rmdir *)
-  - Bash(printf *)
-  - Bash(grep *)
   - AskUserQuestion
 ---
 
@@ -51,7 +47,7 @@ allowed-tools:
 ### 互動模式（系統環境為 `interactive`）
 
 - 分析完成後如有疑問，使用 AskUserQuestion 工具
-- 任何修正或刪除操作前必須先詢問使用者確認。例外：本場在階段 2 建立的臨時目錄，由階段 6 照檢查步驟直接清理，不需詢問；其他刪除照樣先問
+- 任何修正或刪除操作前必須先詢問使用者確認。例外：本場在階段 2 建立的臨時目錄，由階段 6 的清理腳本直接清理，不需詢問；其他刪除照樣先問
 
 ## 詳細步驟
 
@@ -65,7 +61,7 @@ $ARGUMENTS
 
 若需選擇 PR（僅互動模式），從下面列表中選擇：
 
-!`gh pr list 2>/dev/null`
+!`gh pr list 2>/dev/null || echo "（目前目錄不是這個 PR 的 git repo，無法列出 PR）"`
 
 ---
 
@@ -76,6 +72,8 @@ git fetch
 ```
 
 不在使用者目前的工作目錄 `git stash` 或切換分支：同一個工作目錄可能還有其他工作中的未 commit 修改。PR review 模式在階段 2 另開臨時 worktree checkout，審完於階段 6 移除。
+
+PR review 模式的臨時 worktree 建在目前目錄的 repo 上，所以目前目錄必須是 PR 所在的 repo：環境資訊的「預設 Repo」是 `unknown`（目前目錄不是 git repo），或使用者給的 PR 網址裡的 owner/repo 跟它不一致，就停下來，請使用者切到那個 repo 的目錄再執行。
 
 ---
 
@@ -118,10 +116,10 @@ gh pr view <number> --json baseRefName,headRefName,headRefOid,mergeable
 
 不動使用者目前的工作目錄。
 
-1. 建立本場專用的臨時目錄，記下印出的絕對路徑當作 `<review_dir>`（`mktemp` 每次產生不同路徑；shell 變數不會跨指令保留，後續指令直接寫這個路徑）。暫存目錄先用 `pwd -P` 轉成完整路徑，印出的路徑才會跟 `git worktree list` 顯示的一致（macOS 的 `/var` 實際是 `/private/var`，`TMPDIR` 結尾的斜線也會造成 `//`），階段 6 清理前要靠這個比對：
+1. 建立本場專用的臨時目錄，記下印出的絕對路徑當作 `<review_dir>`（每次產生不同路徑；shell 變數不會跨指令保留，後續指令直接寫這個路徑）：
 
    ```bash
-   mktemp -d "$(cd "${TMPDIR:-/tmp}" && pwd -P)/review-pr-<number>-XXXXXX"
+   ${CLAUDE_SKILL_DIR}/scripts/make-review-dir <number>
    ```
 
 2. 先建立空的 worktree，再在 worktree 裡 fetch 與 checkout，三步串在同一條指令。fetch 寫在 worktree 自己的 `FETCH_HEAD`，同一個 repo 同時有別場審查也不會互相覆蓋；任一步失敗就停止並跳到階段 6 清理，不要沿用任何先前留下的 `FETCH_HEAD`。
@@ -350,33 +348,12 @@ EOF
 
 清理本場在階段 2 建立的 `<review_dir>`。審查完成或中途失敗都要做。使用者的工作目錄沒有被動過，不需要切回分支或還原 stash。
 
-使用者按 Esc 中斷時這一步不會執行，臨時目錄會留下，下一場審查也不會自動清掉。使用者要清時，用 `git worktree list` 找出 `review-pr-*` 列給他確認，再對每個路徑照下面的步驟清理；`git worktree prune` 只清目錄已不存在的登記，可以直接執行。
+只處理本場印出的那一個路徑；其他 `review-pr-*` 目錄與其他 worktree 可能屬於另一場進行中的審查，看起來像殘留也不碰。在使用者的 repo 目錄下執行：
 
-只處理本場 `mktemp` 印出的那一個路徑；其他 `review-pr-*` 目錄與其他 worktree 可能屬於另一場進行中的審查，看起來像殘留也不碰。
+```bash
+${CLAUDE_SKILL_DIR}/scripts/cleanup-review-dir <review_dir> <number>
+```
 
-1. 確認路徑是本場建立的格式：結尾是 `review-pr-<number>-` 加 6 碼隨機字串。沒有印出路徑就是不符，停下來回報，不刪：
+腳本先確認路徑是 `make-review-dir` 產生的格式（暫存目錄底下的 `review-pr-<number>-` 加六碼隨機字串），是這個 repo 登記的 worktree 就 `git worktree remove --force`，`worktree add` 沒成功的空目錄改用 `rmdir`。任何檢查不符或移除失敗（例如 worktree 被鎖住、目錄不是空的）就以非 0 結束並印出原因：停下來把原因與路徑告訴使用者，不要改用其他刪除方式。
 
-   ```bash
-   printf '%s\n' "<review_dir>" | grep -xE '.*/review-pr-<number>-[A-Za-z0-9]{6}'
-   ```
-
-2. 確認它是不是這個 repo 登記的 worktree：
-
-   ```bash
-   git worktree list --porcelain | grep -xF "worktree <review_dir>"
-   ```
-
-3. 有印出那一行，先試不強制的移除；第一行失敗、訊息是「contains modified or untracked files」（中文介面為「包含修改或未追蹤的檔案」）時，才跑第二行改用 `--force`，例如 fetch 失敗、目錄還沒 checkout 的情況。其他原因失敗（例如被鎖住）就停下來回報路徑：
-
-   ```bash
-   git worktree remove <review_dir>
-   git worktree remove --force <review_dir>
-   ```
-
-4. 沒有印出那一行，代表 `worktree add` 沒有成功，目錄是本場建立的空目錄，改用：
-
-   ```bash
-   rmdir <review_dir>
-   ```
-
-   `rmdir` 只刪空目錄；目錄不是空的就停下來回報路徑，不改用 `rm -rf`。
+使用者按 Esc 中斷時這一步不會執行，臨時目錄會留下，下一場審查也不會自動清掉。使用者要清時，用 `git worktree list` 找出 `review-pr-*` 列給他確認，再對每個路徑執行上面的腳本；`git worktree prune` 只清目錄已不存在的登記，可以直接執行。
