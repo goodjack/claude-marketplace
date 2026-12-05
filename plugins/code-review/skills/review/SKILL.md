@@ -136,7 +136,7 @@ gh pr view <number> --json baseRefName,headRefName,headRefOid,mergeable
    git worktree add --detach --no-checkout <review_dir> && git -C <review_dir> fetch origin pull/<number>/head && git -C <review_dir> checkout --detach FETCH_HEAD
    ```
 
-3. 確認 checkout 的是這個 PR 的最新 head：merge result 用 `git -C <review_dir> rev-parse HEAD^2`，PR branch 用 `git -C <review_dir> rev-parse HEAD`，結果要等於 `headRefOid`。不相符代表 PR 在查詢後又被推了新 commit，清理本場目錄後從 `gh pr view` 重來一次，重來時重新執行步驟 1 建立新的臨時目錄，之後只以新路徑為準；重來仍不相符（GitHub 的 merge result 可能還沒重算），改走 PR branch 流程：在同一個臨時目錄裡 `git -C <review_dir> fetch origin pull/<number>/head && git -C <review_dir> checkout --detach FETCH_HEAD`，並在 review body 寫「合併狀態尚未確定」。
+3. 確認 checkout 的是這個 PR 的最新 head：merge result 用 `git -C <review_dir> rev-parse HEAD^2`，PR branch 用 `git -C <review_dir> rev-parse HEAD`，結果要等於 `headRefOid`。不相符代表 PR 在查詢後又被推了新 commit，清理本場目錄後從 `gh pr view` 重來一次，重來時重新執行步驟 1 建立新的臨時目錄，之後只以新路徑為準；重來仍不相符（GitHub 的 merge result 可能還沒重算），改走 PR branch 流程：在同一個臨時目錄裡 `git -C <review_dir> fetch origin pull/<number>/head && git -C <review_dir> checkout --detach FETCH_HEAD`，並在 review body 寫「合併狀態尚未確定」。退回後再用 `git -C <review_dir> rev-parse HEAD` 核對一次，仍不等於 `headRefOid` 就照階段 6 清理並停止，告知使用者 PR 還在變動。
 
 4. 查看變更差異：
 

@@ -125,7 +125,7 @@ fields @timestamp, @message
 
 **Step 2：專案特定知識**
 
-依序找 `~/.claude/aws-investigate/context.local.md`、`${CLAUDE_SKILL_DIR}/context.local.md`，先找到的為準，記為 `{context_path}`。兩處都沒有、且 Step 1 沒有跑過舊版本搬移時（設定檔已在新位置），照 `references/setup.md` 的「從舊版本搬移」只找 `context.local.md`。仍然沒有時，`{context_path}` 設為 `~/.claude/aws-investigate/context.local.md`，之後新建一律寫這裡。
+依序找 `~/.claude/aws-investigate/context.local.md`、`${CLAUDE_SKILL_DIR}/context.local.md`，先找到的為準，記為 `{context_path}`。若是在第 2 處找到，比照 Step 1 提議使用者搬到第 1 處；同意後複製過去，`{context_path}` 改用新位置，之後的維護都寫新位置，否則下次升版後要靠搬移流程才找得回來。兩處都沒有、且 Step 1 沒有跑過舊版本搬移時（設定檔已在新位置），照 `references/setup.md` 的「從舊版本搬移」只找 `context.local.md`。仍然沒有時，`{context_path}` 設為 `~/.claude/aws-investigate/context.local.md`，之後新建一律寫這裡。
 
 **存在** → 讀取並記住內容。此檔案是 `config.local.yaml` 的補充——config 放結構化設定，這裡放 config 裝不下的自由格式知識：log schema、trace ID 格式、code path 注意事項、已知雜訊 pattern、歷史案例、report convention、issue tracker 慣例、已驗證陷阱等。在後續所有查詢和判讀中都需要參照。
 

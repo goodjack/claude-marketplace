@@ -7,6 +7,7 @@
 - Log Level 判讀策略
 - Insights CLI 操作
 - 查詢失敗處理
+- 執行環境陷阱（macOS／zsh／S3／Athena／時區）
 - Subagent 回傳格式模板
 - Trace ID 查詢模式
 
