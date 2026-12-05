@@ -92,6 +92,8 @@ cd claude-marketplace
 
 兩個本機檔都放在 `~/.claude/aws-investigate/`。plugin 升版後安裝目錄會換，放在 skill 目錄外才不會在升版後失聯。skill 會先找 `~/.claude/aws-investigate/`，找不到再找目前版本的 skill 目錄；兩處都沒有時，會從 plugin 快取裡舊版本的 skill 目錄找既有的設定與專案知識，經你同意後複製到新位置（有多份就列出來讓你選，不覆寫新位置已有的檔），都找不到才跑首次設定。
 
+從設定還放在 skill 目錄的舊版本（0.4.0 以前）升級後，請在 14 天內跑一次 skill：Claude Code 會在升版 14 天後清掉舊版本的資料夾，過了這段時間舊設定與專案知識就找不回來。
+
 ### `config.local.yaml`
 
 儲存你的環境特定設定。放在 repo 與 skill 目錄外，不會意外 commit 敏感資訊。

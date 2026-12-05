@@ -2,16 +2,18 @@
 
 SKILL.md Phase 0 在 `~/.claude/aws-investigate/` 與目前版本的 skill 目錄都找不到本機檔時才用這份：先從舊版本搬移，找不到才跑首次設定。新檔一律寫到 `~/.claude/aws-investigate/`：plugin 升版後安裝目錄會換，寫在 skill 目錄裡的檔案會跟著失聯。
 
+不用 Claude Code 提供的 plugin 資料目錄（`CLAUDE_PLUGIN_DATA` 變數）：其他 agent 讀這份 skill 時不會代換這個變數，路徑會失效；移除 plugin 時它預設也會一起刪掉，而這裡的設定與專案知識要能在重裝後沿用。
+
 ## 從舊版本搬移
 
 plugin 快取裡每個版本各有一份 skill 目錄，舊版本的 `config.local.yaml` 與 `context.local.md` 留在舊版本的資料夾裡。設定檔與專案知識一起處理；從 Step 2 進來時只處理 `context.local.md`。
 
 1. 列出候選。版本資料夾位在 `~/.claude/plugins/cache/<marketplace>/aws-investigate/<版本>/skills/aws-investigate/`，兩層都用萬用字元找；也用相對寫法 `${CLAUDE_SKILL_DIR}/../../../*/skills/aws-investigate/` 找一次，涵蓋設定目錄不在 `~/.claude` 的情況。排除目前版本自己的 `${CLAUDE_SKILL_DIR}`（Phase 0 已經查過）。
-2. 一份都沒有 → 跳到下方「首次設定流程」（從 Step 2 進來時回到 Step 2 的「不存在」）。
+2. 一份都沒有 → 先告訴使用者：「plugin 升版後，舊版本的資料夾會在 14 天後被 Claude Code 清掉；如果以前設定過，舊的設定與專案知識可能已經被清除，只能重新設定。」再跳到下方「首次設定流程」（從 Step 2 進來時回到 Step 2 的「不存在」）。
 3. 只有一份 → 告知來源版本與路徑，使用者同意後複製到 `~/.claude/aws-investigate/`（目錄不存在就先建立）。
 4. 有多份 → 列出每份的版本、路徑與修改時間，請使用者選。設定檔與 `context.local.md` 各選一份，預設選同一個版本資料夾。
 5. 新位置已經有同名檔時，不複製那一份、不覆寫，告知使用者保留的是新位置的版本。
-6. 用複製而不是移動：舊版本資料夾之後會被 plugin 清理一併移除，留著不影響。複製完回到 SKILL.md Phase 0，從新位置讀取。
+6. 用複製而不是移動：舊版本資料夾會在升版 14 天後被 Claude Code 清掉，留著不影響。複製完回到 SKILL.md Phase 0，從新位置讀取。
 
 ## 首次設定流程
 
