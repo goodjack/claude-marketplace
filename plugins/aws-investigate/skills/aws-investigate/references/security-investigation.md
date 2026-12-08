@@ -24,7 +24,7 @@ shell、S3 下載、Athena 分區、時區這類跨流程共用的工具陷阱�
 | 範圍 | 建議預設 | 為什麼 |
 | --- | --- | --- |
 | 時間 | 只查線索出現的那一天（當地時間），換算成 UTC 可能跨兩天 | 範圍每多一天，CloudTrail 與 CloudFront 的量就成倍增加 |
-| 帳號與區域 | 線索指向的帳號、主要區域，加上 `us-east-1`（CloudFront、全球 WAF、IAM 等全球服務的事件記在這裡） | 其他帳號與區域等第一輪結果出來再決定 |
+| 帳號與區域 | 線索是 IP：線索指向的帳號、主要區域，加上 `us-east-1`（CloudFront、全球 WAF、IAM 等全球服務的事件記在這裡）。線索是金鑰：線索指向的帳號，CloudTrail 掃所有已啟用的區域 | IP 的其他帳號與區域等第一輪結果出來再決定。外洩金鑰常被拿去平常沒在用的區域開機器，而依 `AccessKeyId` 查 LookupEvents 很便宜，所以金鑰一開始就掃全部區域 |
 | 深度 | 查到「打到哪些路徑、回了什麼狀態碼與大小」為止 | 要確認「拿走了什麼」才往下讀應用程式 log 內容或 CloudTrail 資料事件 |
 
 範圍守則：
@@ -65,7 +65,8 @@ aws guardduty list-findings --detector-id {detector_id} --region {region} --prof
   --finding-criteria '{"Criterion":{"service.action.awsApiCallAction.remoteIpDetails.ipAddressV4":{"Equals":["{ip}"]}}}'
 ```
 
-- GuardDuty 0 筆不等於沒事：它只看自己啟用的資料來源，也不會對每個外部 IP 都產生 finding。
+- `list-findings` 只回 finding ID；要看類型、嚴重度與時間，再接 `aws guardduty get-findings --detector-id {detector_id} --finding-ids {id ...} --region {region} --profile {profile}`。
+- GuardDuty 0 筆不等於沒事：它只看自己啟用的資料來源，也不會對每個外部 IP 都產生 finding。finding 只保留 90 天，線索日期早於這個期限時，GuardDuty 查無屬於第 5 節第 2 點（完整）不成立。
 - Security Hub、CloudTrail Lake 可能根本沒開（回 `InvalidAccessException` 或空清單）；這代表「這個來源不存在」，不是「查無」。
 
 ### CloudTrail
@@ -76,7 +77,7 @@ aws guardduty list-findings --detector-id {detector_id} --region {region} --prof
 - **讀不到 S3 時改用 LookupEvents**：只有管理事件、只回溯 90 天、每個帳號每個區域約 2 TPS、一頁最多 50 筆。一天幾十萬筆要切時段、背景執行、落檢查點，跑之前先估量。
 - **LookupEvents 不能依來源 IP 過濾**：查 IP 要整段掃描後在本機比對 `sourceIPAddress`；查金鑰可直接用 `--lookup-attributes AttributeKey=AccessKeyId,AttributeValue={key}`，快很多。
 - 分頁用 boto3 paginator，或 CLI 的 `--starting-token` 搭配 `--max-items`；`--no-paginate` 跟 `--starting-token` 不能一起用。
-- API 呼叫可能打到任何區域：只掃主要區域會漏，至少把有事件的區域都掃過；全球服務（IAM、CloudFront 等）的事件在 `us-east-1`。
+- API 呼叫可能打到任何區域，區域範圍照第 1 節：線索是金鑰時，用 `aws ec2 describe-regions --profile {profile}` 列出已啟用的區域，逐一依 `AccessKeyId` 查。線索是 IP 時只掃定好的區域，回報要寫明「其他區域沒查、無法判斷」，不寫成「沒有」。全球服務（IAM、CloudFront 等）的事件在 `us-east-1`。
 - **資料事件**（S3 `GetObject` 之類）只有 trail 有設定才會記。沒記的話，CloudTrail 回答不了「有沒有拿走 S3 資料」，改看 S3 server access log（若有開）。
 
 ### WAF
@@ -85,7 +86,7 @@ aws guardduty list-findings --detector-id {detector_id} --region {region} --prof
 - Athena 欄位：來源 IP 是 `httprequest.clientip`；`timestamp` 是 UTC 毫秒；`httprequest.uri` 不含 query string，參數在 `httprequest.args`。
 - 取 Host：`element_at(transform(filter(httprequest.headers, h -> lower(h.name) = 'host'), h -> h.value), 1)`。
 - WAF 不記源站回了什麼（ALLOW 的 `responsecodesent` 為空），要知道結果看 CloudFront 紀錄。
-- 查前核對表的分區設定與 bucket 生命週期（轉 Glacier 的物件 Athena 會直接略過、不報錯），做法見 `query-basics.md`「執行環境陷阱」的 Athena 段。
+- 查前核對表的分區設定與 bucket 生命週期（轉到 Glacier Flexible Retrieval 或 Deep Archive 的物件 Athena 會直接略過、不報錯），做法見 `query-basics.md`「執行環境陷阱」的 Athena 段。
 
 ```sql
 SELECT action, httprequest.uri, count(*) AS n
@@ -106,24 +107,44 @@ GROUP BY 1, 2 ORDER BY n DESC LIMIT 50
 
 **查外部 IP 之前，先探測這個 log 有沒有記真實來源 IP**。只記內網位址或根本沒有 IP 欄位的 log，查不到不代表沒打到。
 
-```
-filter @message like /\d+\.\d+\.\d+\.\d+/
-| parse @message /(?<ip>\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/
-| stats count(*) as n by ip
-| sort n desc
-| limit 20
-```
+一行常有好幾個 IP（前面是負載平衡器或 CloudFront 節點的內網位址，後面才是轉送欄位裡的真實來源），而 `parse` 每行只取第一個符合的字串。所以先找轉送欄位，判準看「有沒有非內網 IP」，不看前幾名：
 
-前 20 名全是 `10.`、`172.16-31.`、`192.168.` 開頭，就是只記內網；再跑一次不帶 filter 的 `stats count(*)` 比較「含 IP 的行數」占總量多少。探測結果是組織專屬知識，寫進 `context.local.md` 或它指向的查案地圖。
+1. 計數有幾行帶轉送欄位（只計數，不讀內容）：
 
-有記真實 IP 的 log，只計數：
+   ```
+   filter @message like /(?i)(x[-_]forwarded[-_]for|x[-_]real[-_]ip|client[-_]?ip|true[-_]client[-_]ip)/
+   | stats count(*) as n
+   ```
+
+2. 有的話，取欄位後面的第一個 IP；沒有的話，把第一行的 `parse` 換成 `parse @message /(?<ip>\d{1,3}(\.\d{1,3}){3})/` 取每行第一個 IP。兩種都只算非內網的部分：
+
+   ```
+   parse @message /(?i)(x[-_]forwarded[-_]for|x[-_]real[-_]ip|client[-_]?ip|true[-_]client[-_]ip)\W+(?<ip>\d{1,3}(\.\d{1,3}){3})/
+   | filter ispresent(ip) and ip not like /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
+   | stats count(*) as n, count_distinct(ip) as distinct_ips
+   ```
+
+判讀：
+- `n` 大於 0、而且 `distinct_ips` 不只個位數：有記真實 IP。四段數字的版本號（例如 `2.4.1.0`）也會被當成 IP，去重後通常只有少數幾個值，數量很少時再用 `stats count(*) by ip | limit 10` 只看 IP 本身確認。
+- 只有第 2 步沒找到轉送欄位、取第一個 IP 也全是內網：寫成「這個探測沒找到真實 IP」，屬於第 5 節第 1 點（涵蓋）不成立，不寫成「這個 log 只記內網」。
+
+探測結果是組織專屬知識，寫進 `context.local.md` 或它指向的查案地圖。
+
+有記真實 IP 的 log，只計數。log 有結構化的 IP 欄位時，優先用欄位等值比對：
 
 ```
-filter @message like /203\.0\.113\.5/
+filter client_ip = "203.0.113.5"
 | stats count(*) as n by bin(1h)
 ```
 
-IP 裡的點要跳脫；在 Python 字串裡組查詢用 raw string，否則 Insights 會回 `MalformedQueryException: token recognition error`。
+只能比對整行時，IP 前後要加「不是數字也不是點」的邊界，否則 `203.0.113.5` 也會命中 `203.0.113.50`、`203.0.113.5x` 與 `1203.0.113.5` 這類相鄰的值，把別台機器的流量算成這個 IP 打到：
+
+```
+filter @message like /(^|[^0-9.])203\.0\.113\.5([^0-9.]|$)/
+| stats count(*) as n by bin(1h)
+```
+
+IP 裡的點要跳脫；在 Python 字串裡組查詢用 raw string，否則 Insights 會回 `MalformedQueryException: token recognition error`。定稿前拿一個確定出現過的 IP 跑同一支查詢當對照組（第 5 節第 3 點），確認邊界寫法在 Insights 裡真的命中。
 
 ### 線索是內網 IP
 
@@ -151,7 +172,7 @@ IP 裡的點要跳脫；在 Python 字串裡組查詢用 raw string，否則 Ins
 一個來源查無，要以下四點都成立，才能寫成「這個來源可以說明沒有」：
 
 1. **涵蓋**：這個來源真的看得到那個入口（WAF 有掛在那個資源且 ALLOW 有記、trail 涵蓋那個帳號與區域、應用程式 log 有記真實 IP）。
-2. **完整**：時間範圍內資料齊全（在保留期限內、沒轉 Glacier、分區對到實際資料夾、CloudFront 檔已送到）。
+2. **完整**：時間範圍內資料齊全（在保留期限內、沒轉到 Athena 會略過的 Glacier Flexible Retrieval 或 Deep Archive、分區對到實際資料夾、CloudFront 檔已送到）。
 3. **管線會命中**：拿一個確定存在的值跑同一支查詢當對照組（例如同時段量最大的 IP、自己剛發出的請求、自己的 API 呼叫），要查得到。
 4. **沒有吞錯誤**：解壓、下載、查詢的錯誤沒有被 `2>/dev/null` 藏起來（例如 macOS `zcat` 失敗造成的假陰性）。
 

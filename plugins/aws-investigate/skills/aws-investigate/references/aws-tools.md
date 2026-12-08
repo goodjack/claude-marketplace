@@ -49,8 +49,8 @@
 - 無 country 欄位——需配合 geolocation 工具
 
 **檔名與位置：**
-- 檔名是 `{prefix}{dist_id}.{YYYY-MM-DD}-{HH}.{unique}.gz`，小時是 UTC。
-- logging 設定的 prefix 沒有結尾斜線時，實際檔案可能在 `{prefix}/` 資料夾底下；先用 `aws s3 ls s3://{bucket}/{prefix}/ --profile {profile}` 看一層確認，不要假設。
+- 檔名是 `{log_prefix}{dist_id}.{YYYY-MM-DD}-{HH}.{unique}.gz`，小時是 UTC。`{log_prefix}` 是檔案實際所在的完整前綴，含結尾斜線（檔案直接放在 bucket 根目錄時是空字串）。
+- logging 設定回傳的 `Prefix` 不一定等於 `{log_prefix}`：有的已帶結尾斜線，有的沒帶、檔案卻在 `{Prefix}/` 資料夾底下。先用 `aws s3 ls s3://{bucket}/{Prefix} --profile {profile}` 看一層，確認檔案實際在哪再填，不要自己補或拿掉斜線。
 
 **S3 直接下載流程（無 Athena table 時）：**
 
