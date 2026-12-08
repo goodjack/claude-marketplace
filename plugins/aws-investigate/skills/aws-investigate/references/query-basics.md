@@ -189,19 +189,23 @@ aws logs start-query \
 
 **S3 下載大量 log**（CloudFront、WAF、CloudTrail 這類每小時好幾個檔、累積多年的 bucket）：
 - `aws s3 ls --recursive`、`--summarize`、`aws s3 cp --recursive --exclude "*" --include "X*"` 都會先列出整個 prefix，多年份 bucket 要跑好幾分鐘甚至逾時。
-- 改用精確到小時的 prefix 列檔，再平行下載：
+- 改用精確到小時的 prefix 列檔，先確認列到的檔數，再平行下載。`{log_prefix}` 是檔案實際所在的完整前綴（含結尾斜線；檔案直接放在 bucket 根目錄時是空字串），用 `aws s3 ls` 看過實際位置再填，指令裡不另外補斜線（CloudFront 的檔名規則見 `aws-tools.md`「CloudFront Access Logs」）：
 
 ```bash
-aws s3api list-objects-v2 --bucket {bucket} --prefix "{prefix}/{dist_id}.{YYYY-MM-DD}-{HH}." \
+aws s3api list-objects-v2 --bucket {bucket} --prefix "{log_prefix}{dist_id}.{YYYY-MM-DD}-{HH}." \
   --query 'Contents[].Key' --output text --profile {profile} | tr '\t' '\n' \
-  | xargs -P 16 -I{} aws s3 cp "s3://{bucket}/{}" {local_dir}/ --only-show-errors --profile {profile}
+  | grep -v -x -e 'None' -e '' > {local_dir}/keys.txt
+wc -l < {local_dir}/keys.txt
+xargs -P 16 -I{} aws s3 cp "s3://{bucket}/{}" {local_dir}/ --only-show-errors --profile {profile} < {local_dir}/keys.txt
 ```
+
+- 列到 0 個檔就停下來回報，不往下比對：通常是前綴或時段填錯，照樣往下會得到「本機比對 0 筆」的假陰性。`--output text` 在沒有物件時會印出 `None`，上面已經濾掉，不會被當成檔名去下載。
 
 **Athena**：
 - 依掃描量計費（約 5 美元／TB）；查詢一定帶分區條件，沒分區的表不要直接查。
 - 回 `No output location provided`：用 `aws athena get-work-group` 看 workgroup 有沒有設定結果位置；有些 workgroup 強制使用自己的設定，用戶端指定的會被覆蓋。
 - 分區範本可能指錯資料夾，查出 0 筆也不報錯。查前用 `aws glue get-table` 核對 `storage.location.template`（partition projection）或分區位置，跟 `aws s3 ls` 看到的實際資料夾比對。
-- 轉到 Glacier 類儲存的物件 Athena 會直接略過、不報錯；查舊資料前用 `aws s3api get-bucket-lifecycle-configuration` 確認轉存天數。
+- 轉到 Glacier Flexible Retrieval 或 Glacier Deep Archive 的物件，Athena 會直接略過、不報錯（Glacier Instant Retrieval 不受影響，照常查得到）。查舊資料前用 `aws s3api get-bucket-lifecycle-configuration` 確認轉存天數與轉到哪一種 `StorageClass`。
 
 **時區**：
 - WAF `timestamp` 是 UTC 毫秒；CloudFront 檔名的小時與紀錄時間是 UTC；CloudTrail `eventTime` 是 UTC；Insights 的時間參數是秒、FilterLogEvents 是毫秒。
