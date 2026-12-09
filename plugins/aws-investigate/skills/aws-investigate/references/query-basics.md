@@ -1,5 +1,16 @@
 # 查詢基礎（共用參考）
 
+## 目錄
+
+- 查詢工具選擇
+- Log 格式差異
+- Log Level 判讀策略
+- Insights CLI 操作
+- 查詢失敗處理
+- 執行環境陷阱（macOS／zsh／S3／Athena／時區）
+- Subagent 回傳格式模板
+- Trace ID 查詢模式
+
 ## 查詢工具選擇
 
 根據查詢目的選擇最經濟的工具：

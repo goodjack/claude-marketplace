@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 建立本場 PR 審查專用的臨時目錄，只印出它的絕對路徑（記為 <review_dir>）。
+# 用法：make-review-dir <PR 編號>
+#
+# 路徑先用 pwd -P 轉成實際路徑：macOS 的 /var 實際是 /private/var、TMPDIR 結尾的斜線會產生 //，
+# 不轉換的話跟 `git worktree list` 顯示的路徑對不上，cleanup-review-dir 的比對會失敗。
+# 放在 script 內而不寫在 SKILL.md：inline 指令含 $() 或 cd 時，allowed-tools 的前綴核准可能不生效。
+set -euo pipefail
+
+number="${1:-}"
+if ! [[ "$number" =~ ^[0-9]+$ ]]; then
+  echo "用法：make-review-dir <PR 編號>（只能是數字）" >&2
+  exit 2
+fi
+
+base="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+mktemp -d "$base/review-pr-$number-XXXXXX"
