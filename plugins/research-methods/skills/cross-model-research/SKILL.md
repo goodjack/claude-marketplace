@@ -45,15 +45,15 @@ description: Claude、Codex（GPT）、Gemini 三個模型家族各自獨立研�
 
 - **Claude**：`claude -p --model <模型> -- '<prompt>'`。`--disallowedTools` 這類參數會把後面的字都當成參數值，prompt 一定放在 `--` 後面。
 - **Codex**：`codex exec -m <模型> -s read-only -C <工作目錄> -o <輸出檔> '<prompt>' < /dev/null`。唯讀沙箱防止研究時改到檔案，`-o` 只存最終回覆，`< /dev/null` 避免卡在等標準輸入。
-- **Gemini**（以 Antigravity CLI `agy` 為例）：`agy --model <模型> --print-timeout 120s -p '<prompt>' < /dev/null`。`-p` 會把緊接的下一個字當成 prompt，所以 `-p` 一定放最後、緊接 prompt，寫成 `agy -p --model ...` 會報錯。**尚未驗證**：非互動模式會不會停在權限確認等人按，第一次用時先拿小題目試。
-- **追問接回原對話**：Claude 用 `claude -p --resume <session id> -- '<追問>'`，Codex 用 `codex exec resume <session id> '<追問>'`，Gemini 用 `agy --conversation <id>`（這一項同樣尚未驗證）。
+- **Gemini**（以 Antigravity CLI `agy` 為例）：`agy --model <模型> -p '<prompt>' < /dev/null`。`-p` 會把緊接的下一個字當成 prompt，所以 `-p` 一定放最後、緊接 prompt，寫成 `agy -p --model ...` 會報錯。`--print-timeout` 預設 0，會等到這一輪做完；研究一輪常要好幾分鐘，不要設短的時限，否則拿到截斷的輸出會誤以為 Gemini 不能用。**尚未驗證**：非互動模式會不會停在權限確認等人按。`agy --help` 列有 `--mode`（accept-edits、auto、plan）與 `--sandbox` 可以調整，但哪個組合適合唯讀研究還沒實測，第一次用時先拿小題目試。
+- **追問接回原對話**：Claude 用 `claude -p --resume <session id> -- '<追問>'`，Codex 用 `codex exec resume <session id> '<追問>'`，Gemini 用 `agy --conversation <id> -p '<追問>' < /dev/null`（`-p` 一樣放最後；這一項同樣尚未驗證）。session id 要在第一次呼叫時留下來：Claude 加 `--output-format json`，從輸出的 `session_id` 取；Codex 加 `--json`，從事件串流裡的 thread id 取；Gemini 的對話 ID 取法還沒實測。
 
 ### 用 Orca 開
 
 Orca 這類多代理工具可以把三家都開成背景工作，做完自動回報：
 
-- **Claude、Codex**：`orca orchestration worker-start --worktree current --agent claude --spec-file <任務檔>`，Codex 把 `--agent` 換成 `codex`。
-- **Gemini**：先 `orca agent launch --agent antigravity --surface terminal --model <模型> --json` 開終端機版、取得終端機 handle，再 `orca orchestration worker-start --terminal <handle> --spec-file <任務檔>`。直接用 `--agent antigravity` 開的是聊天模式，讀檔、跑指令都不用按允許，但每次用 orca 回報結果都要人按一次允許。
+- **Claude、Codex**：`orca orchestration worker-start --worktree new-child --agent claude --spec-file <任務檔>`，Codex 把 `--agent` 換成 `codex`。每家各開一個新的工作區，研究產物寫在各自的工作區裡，別家列目錄也看不到；三家共用 `--worktree current` 會讓盲讀只剩 prompt 的口頭約束。
+- **Gemini**：同樣先開一個自己的工作區（`orca worktree create --name <名稱>`），再 `orca agent launch --agent antigravity --surface terminal --worktree <該工作區> --model <模型> --json` 開終端機版、取得終端機 handle，再 `orca orchestration worker-start --terminal <handle> --spec-file <任務檔>`。直接用 `--agent antigravity` 開的是聊天模式，讀檔、跑指令都不用按允許，但每次用 orca 回報結果都要人按一次允許。
 - **終端機版 agy 的兩個坑**：不能直接讀網頁，研究類的指示要寫「用搜尋」；做完不會自動關，關分頁前先記下 agy 的對話 ID，之後用 `agy --conversation <ID>` 開回來才接得上。別人還開著的對話不要開，兩邊同時送會衝突。
 - **追問**：用 `orca orchestration send --to dispatch:<工作編號>` 傳回原本那個工作。
 
