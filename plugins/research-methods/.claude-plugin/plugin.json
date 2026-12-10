@@ -1,0 +1,11 @@
+{
+  "name": "research-methods",
+  "version": "1.0.0",
+  "description": "高槓桿研究與判斷的三種方法：reference-first（先查權威基準再對手上資料做差距分析）、consensus（查證當前官方與社群共識並校準信心）、cross-model-research（Claude、Codex、Gemini 三家獨立研究、互讀、整合、各自審查）",
+  "author": {
+    "name": "goodjack"
+  },
+  "repository": "https://github.com/goodjack/claude-marketplace",
+  "license": "MIT",
+  "keywords": ["research", "consensus", "cross-model", "methodology", "metrics"]
+}

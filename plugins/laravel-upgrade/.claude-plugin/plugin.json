@@ -1,0 +1,11 @@
+{
+  "name": "laravel-upgrade",
+  "version": "1.0.0",
+  "description": "Laravel 版本升級的雙軌方法論：官方 upgrade guide 處理行為破壞，版本快照 repo 的 skeleton diff 處理結構演進，每版兩段式 commit",
+  "author": {
+    "name": "goodjack"
+  },
+  "repository": "https://github.com/goodjack/claude-marketplace",
+  "license": "MIT",
+  "keywords": ["laravel", "php", "upgrade", "skeleton"]
+}
