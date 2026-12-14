@@ -508,6 +508,9 @@
 - **CodiMD 內建版本**：2.5.4 是 `mermaid ~8.10.2`，2.6.x 改為 `~11.5.0`，兩版都是 `viz.js ~2.1.2`。來源：[2.5.4 的 package.json](https://raw.githubusercontent.com/hackmdio/codimd/2.5.4/package.json)、[master 的 package.json](https://raw.githubusercontent.com/hackmdio/codimd/master/package.json)。支援的區塊名稱見 [CodiMD 支援語法說明](https://hackmd.io/@codimd/extra-supported-syntax)。
 - **HackMD.io** 沒有公開內建版本，不能套 CodiMD 的版本號。
 - **GitHub** 畫 `mermaid`、`geojson`、`topojson`、`stl`，不畫 `graphviz`（[GitHub Docs: Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)）。
+- **HTML 頁**（`diagrams.md`「HTML 頁」一節）的圖示與圖片寫法，依據是兩個平台公開的行為：
+  - Claude Artifact：發布 Artifact 時平台給 AI 的頁面指引寫明，頁面不能向其他主機要資料，圖片只收 `data:` URI，所以圖示與圖片都要內嵌在頁面裡。
+  - Orca 對話網頁：Orca 內建的 [orca-chat-visuals 說明](https://github.com/stablyai/orca/blob/e36d2a2d83/resources/native-chat-visuals/skills/orca-chat-visuals/SKILL.md)寫明，截圖與其他圖片寫檔案路徑，由 Orca 顯示頁面時填入，不要自己轉 base64。引用了本機圖片的頁面不能再載外部 CDN 的函式庫、字型與自寫腳本。頁面的安全規則見 [native-chat-visual-csp.ts](https://github.com/stablyai/orca/blob/e36d2a2d83/src/shared/native-chat/visuals/native-chat-visual-csp.ts)。
 - **為什麼 CodiMD 上的因果圖選 Graphviz**（只在這個平台成立）：文件要貼進 CodiMD，手繪 SVG 貼不進去。改用 Mermaid 後，預設的紫色方框、彎曲連線與壓在線上的標籤讓讀者覺得變醜，調配色後仍無法指定方框位置，也畫不出圖例與圖內標題。Graphviz 在新舊版畫出來一樣，版面最接近手繪，讀者接受。
 - **Mermaid 8.10.2 實測會整張解析失敗的寫法**：沒加雙引號又含全形標點的文字、`---` 開頭的 frontmatter、`@{ shape: … }`。兩版都正常的寫法：`flowchart TD`、`:::`、`<br/>`、`『』`、`linkStyle`、`%%` 中文註解、`%%{init}%%`。設定陷阱：init 裡的字串混用單引號，整段設定會被忽略；11.5 會忽略 init 裡的 `curve: linear`。以上來自交接評估以兩版實際渲染的結果（2026-10-11）。
 - **中文方框實測**：
