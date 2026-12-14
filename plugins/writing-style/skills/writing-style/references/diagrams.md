@@ -84,12 +84,12 @@ GitHub 的 Markdown 會把 `mermaid`、`geojson`、`topojson`、`stl` 區塊畫�
 
 ### 平台差異
 
-查證日期 2026-12-14。平台行為變了改這張表，不改上面的原則。
+平台行為變了改這張表，不改上面的原則。查證日期與出處見 `design-decisions.md`「畫圖平台」。
 
 | 平台 | 圖片與截圖怎麼放 | 能不能跑頁內腳本、載 CDN | 出處 |
 | --- | --- | --- | --- |
-| Claude Artifact | 不能載遠端主機的圖。單檔發布用 `data:` URI 內嵌；多檔發布可以把圖片當成 Artifact 自己的檔案，用相對路徑引用。單一檔案內嵌數百個不同的 `data:` URI 時，組織外的人打不開 | 能跑頁內腳本。函式庫與字型只能從平台列出的幾個 CDN 載（例如 cdnjs、jsDelivr、unpkg），不能向其他主機要資料 | 發布 Artifact 時平台給 AI 的頁面指引，沒有公開網址 |
-| Orca 對話網頁 | 寫檔案路徑，由 Orca 顯示頁面時填入，不要自己轉 base64 | 沒放本機圖片時：能跑頁內腳本，能從 jsDelivr、unpkg、cdnjs、esm.sh 與 Google Fonts 載函式庫、字型與圖片，不能向外要資料。放了本機圖片後：外部來源全擋，頁內自寫的腳本也不執行，只剩 HTML 與 CSS | [orca-chat-visuals 說明](https://github.com/stablyai/orca/blob/e36d2a2d83/resources/native-chat-visuals/skills/orca-chat-visuals/SKILL.md)、[native-chat-visual-csp.ts](https://github.com/stablyai/orca/blob/e36d2a2d83/src/shared/native-chat/visuals/native-chat-visual-csp.ts) |
+| Claude Artifact | 不能載遠端主機的圖。單檔發布用 `data:` URI 內嵌；多檔發布可以把圖片當成 Artifact 自己的檔案，用相對路徑引用。單一檔案內嵌數百個不同的 `data:` URI 時，組織外的人打不開 | 能跑頁內腳本。函式庫與字型只能從平台列出的幾個 CDN 載，cdnjs 最保險；jsDelivr 只放行 `/npm/` 等少數路徑，其他路徑會被擋且頁面上沒有錯誤訊息。不能向其他主機要資料 | 發布 Artifact 時平台給 AI 的頁面指引，沒有公開網址 |
+| Orca 對話網頁 | 寫檔案路徑，由 Orca 顯示頁面時填入，不要自己轉 base64。截圖先用新檔名複製到 Orca 對話的暫存資料夾，再寫相對路徑：圖片每次顯示時才讀檔，原檔刪掉或改名就只剩空白框，分享出去的頁面也只帶得走那個資料夾裡的圖 | 沒放本機圖片時：能跑頁內腳本，能從 jsDelivr、unpkg、cdnjs、esm.sh 與 Google Fonts 載函式庫、字型與圖片，不能向外要資料。放了本機圖片後：外部來源全擋，頁內自寫的腳本也不執行，只剩 HTML 與 CSS | [orca-chat-visuals 說明](https://github.com/stablyai/orca/blob/e36d2a2d83/resources/native-chat-visuals/skills/orca-chat-visuals/SKILL.md)、[native-chat-visual-csp.ts](https://github.com/stablyai/orca/blob/e36d2a2d83/src/shared/native-chat/visuals/native-chat-visual-csp.ts) |
 | 本機單檔 HTML | 用 `data:` URI 內嵌；圖片放在旁邊資料夾就變成多檔交付 | 沒有平台限制，CDN 要連網才載得到 | 瀏覽器直接開檔的一般行為，沒有平台文件 |
 
 ## 畫不出圖的環境與平台不明時

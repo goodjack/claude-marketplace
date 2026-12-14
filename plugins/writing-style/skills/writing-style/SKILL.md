@@ -3,7 +3,7 @@ name: writing-style
 description: >
   寫給人讀的文件與長回覆的寫作規範，目標是讓文件好讀（讀者找得到、看得懂、用得上），
   不失真是底線。涵蓋開頭先講全貌與結論、
-  依內容選條列、表格、圖或時間線、Graphviz 與 Mermaid 畫圖（CodiMD、HackMD、GitHub）、
+  依內容選條列、表格、圖或時間線、Graphviz 與 Mermaid 畫圖（CodiMD、HackMD、GitHub）、HTML 頁放圖示、圖片與圖解、
   確定程度、操作指南、術語白話、外流檢查、台灣正體中文。
   觸發時機：要寫或改任何 .md 文件、做給人讀的 HTML 頁（Claude Artifact、Orca 對話網頁、本機單檔 HTML）、報告、分析、事件報告、會議摘要、狀態更新、規格、計畫書、教學，
   寫 Jira 單、GitHub Issue 或 PR 說明，要在文件裡畫圖、流程圖、因果圖、架構圖、時間線或圖表，
