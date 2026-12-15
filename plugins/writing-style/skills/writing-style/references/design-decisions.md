@@ -508,6 +508,10 @@
 - **CodiMD 內建版本**：2.5.4 是 `mermaid ~8.10.2`，2.6.x 改為 `~11.5.0`，兩版都是 `viz.js ~2.1.2`。來源：[2.5.4 的 package.json](https://raw.githubusercontent.com/hackmdio/codimd/2.5.4/package.json)、[master 的 package.json](https://raw.githubusercontent.com/hackmdio/codimd/master/package.json)。支援的區塊名稱見 [CodiMD 支援語法說明](https://hackmd.io/@codimd/extra-supported-syntax)。
 - **HackMD.io** 沒有公開內建版本，不能套 CodiMD 的版本號。
 - **GitHub** 畫 `mermaid`、`geojson`、`topojson`、`stl`，不畫 `graphviz`（[GitHub Docs: Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)）。
+- **HTML 頁分兩層**（`diagrams.md`「HTML 頁」一節）：原則只寫跟平台無關的做法（資源放進頁面本身、圖示貼 SVG 原始碼、圖解的無障礙標記、比較用圖、動畫的限制），不出現產品名，平台改規則時不用動。各平台能放什麼、能跑什麼集中在一張附查證日期的平台差異表，平台行為變了只改表。這樣分是因為各平台的限制差很多又會變，寫進原則就得跟著平台一起改，也容易把單一平台的限制寫成通則。
+- **平台差異表的出處**（2026-12-14 查證，`diagrams.md` 不寫日期，重新查證時只改這裡）：
+  - Claude Artifact：發布 Artifact 時平台給 AI 的頁面指引（Pages 一節），沒有公開網址。寫明單檔發布的圖片用 `data:` URI 或 inline SVG，多檔發布可以用相對路徑載自己的檔案。圖片與媒體只收 `data:` 與 `blob:`，遠端圖片不會載入。腳本只能從列出的 CDN 載，jsDelivr 只列 `/npm/`、`/pyodide/`、`/gh/python-visualization/` 這幾個路徑，樣式與字型只列 `/npm/`。單一檔案內嵌數百個不同的 `data:` URI 時無法通過對外分享的審查。
+  - Orca 對話網頁：Orca 內建的 [orca-chat-visuals 說明](https://github.com/stablyai/orca/blob/e36d2a2d83/resources/native-chat-visuals/skills/orca-chat-visuals/SKILL.md)寫明截圖與其他圖片寫檔案路徑，由 Orca 顯示頁面時填入，不要自己轉 base64。圖片每次顯示時才讀檔，分享出去的頁面只帶得走對話暫存資料夾裡的圖，所以截圖要先用新檔名複製到那個資料夾，缺檔時只顯示替代框。[native-chat-visual-csp.ts](https://github.com/stablyai/orca/blob/e36d2a2d83/src/shared/native-chat/visuals/native-chat-visual-csp.ts) 是頁面的安全規則：沒有本機圖片時，腳本、樣式、字型與圖片可以從六個固定的 CDN 來源載。有本機圖片時拿掉所有外部來源，腳本只剩 Orca 自己的啟動腳本能執行。兩個檔在查證當天的 main 與上面連結的版本內容相同。
 - **為什麼 CodiMD 上的因果圖選 Graphviz**（只在這個平台成立）：文件要貼進 CodiMD，手繪 SVG 貼不進去。改用 Mermaid 後，預設的紫色方框、彎曲連線與壓在線上的標籤讓讀者覺得變醜，調配色後仍無法指定方框位置，也畫不出圖例與圖內標題。Graphviz 在新舊版畫出來一樣，版面最接近手繪，讀者接受。
 - **Mermaid 8.10.2 實測會整張解析失敗的寫法**：沒加雙引號又含全形標點的文字、`---` 開頭的 frontmatter、`@{ shape: … }`。兩版都正常的寫法：`flowchart TD`、`:::`、`<br/>`、`『』`、`linkStyle`、`%%` 中文註解、`%%{init}%%`。設定陷阱：init 裡的字串混用單引號，整段設定會被忽略；11.5 會忽略 init 裡的 `curve: linear`。以上來自交接評估以兩版實際渲染的結果（2026-10-11）。
 - **中文方框實測**：

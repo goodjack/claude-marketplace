@@ -3,16 +3,16 @@ name: writing-style
 description: >
   寫給人讀的文件與長回覆的寫作規範，目標是讓文件好讀（讀者找得到、看得懂、用得上），
   不失真是底線。涵蓋開頭先講全貌與結論、
-  依內容選條列、表格、圖或時間線、Graphviz 與 Mermaid 畫圖（CodiMD、HackMD、GitHub）、
+  依內容選條列、表格、圖或時間線、Graphviz 與 Mermaid 畫圖（CodiMD、HackMD、GitHub）、HTML 頁放圖示、圖片與圖解、
   確定程度、操作指南、術語白話、外流檢查、台灣正體中文。
-  觸發時機：要寫或改任何 .md 文件、報告、分析、事件報告、會議摘要、狀態更新、規格、計畫書、教學，
+  觸發時機：要寫或改任何 .md 文件、做給人讀的 HTML 頁（Claude Artifact、Orca 對話網頁、本機單檔 HTML）、報告、分析、事件報告、會議摘要、狀態更新、規格、計畫書、教學，
   寫 Jira 單、GitHub Issue 或 PR 說明，要在文件裡畫圖、流程圖、因果圖、架構圖、時間線或圖表，
   或使用者說「整理成文件」「寫個報告」「給主管看」「太長了」「幫我精簡」「看不懂」「畫個圖」時載入，審稿也適用。
 ---
 
 # 文件寫作風格
 
-細節在 `references/`：`examples.md` 正反例、`doc-types.md` 各類文件骨架、`diagrams.md` 畫圖（要畫才讀）、`taiwan-terms.md` 用語詞表。
+細節在 `references/`：`examples.md` 正反例、`doc-types.md` 各類文件骨架、`diagrams.md` 畫圖（要畫才讀）、`taiwan-terms.md` 用語詞表。交付物是 HTML 頁時，讀 `diagrams.md` 的「HTML 頁」一節。
 
 ## 0. 目標、底線與必守條款
 

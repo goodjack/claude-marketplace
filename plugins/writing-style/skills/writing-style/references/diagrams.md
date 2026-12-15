@@ -8,13 +8,14 @@
 2. CodiMD
 3. HackMD.io
 4. GitHub
-5. 畫不出圖的環境與平台不明時
-6. Graphviz 寫法與共用樣板
-7. Mermaid 寫法
-8. 架構圖：由整體逐層放大
-9. 數字圖表與時間線
-10. 文字替代
-11. 渲染驗證
+5. HTML 頁
+6. 畫不出圖的環境與平台不明時
+7. Graphviz 寫法與共用樣板
+8. Mermaid 寫法
+9. 架構圖：由整體逐層放大
+10. 數字圖表與時間線
+11. 文字替代
+12. 渲染驗證
 
 ## 先看平台
 
@@ -24,7 +25,8 @@
 | HackMD.io | `graphviz`、`mermaid` 等 | 版本未公開，用新舊版都能畫的保守寫法，貼上後實看 |
 | GitHub | `mermaid`，不畫 `graphviz` | 用 Mermaid |
 | Teams、郵件、純文字 | 都不畫 | 用文字。真的需要圖，附圖片並給文字替代 |
-| 平台不明 | 不確定 | 預設用文字。需要圖時可附 Mermaid 並給完整文字替代 |
+| HTML 頁（Claude Artifact、Orca 對話網頁、本機單檔 HTML） | 不會自動把 `mermaid`、`graphviz` 區塊畫成圖 | 要畫就用手畫的 inline SVG，或把 Mermaid、Graphviz 的寫法在本機轉成 SVG 貼進頁面；能載 CDN 的頁面也可以在頁面裡載 Mermaid，見「HTML 頁」的平台差異表 |
+| 平台不明 | 不確定 | 預設用文字，交付物是 HTML 頁時不適用。需要圖時可附 Mermaid 並給完整文字替代 |
 
 同一份文件會貼到多個平台時，以最舊、最受限的那個為準。
 
@@ -68,10 +70,32 @@ GitHub 的 Markdown 會把 `mermaid`、`geojson`、`topojson`、`stl` 區塊畫�
 - 用 Mermaid。GitHub 內建的版本會跟著更新，本檔不寫死。
 - 同一份文件也要貼到 CodiMD 2.5.x 時，用 8.10 相容寫法。
 
+## HTML 頁
+
+分兩層：原則不綁任何平台，平台變了也不用改。各平台能放什麼、能跑什麼，集中在後面的平台差異表。
+
+### 原則
+
+- **資源放進頁面本身**：圖示、圖片、圖解都跟著頁面走，不在打開頁面時才向外部主機要。執行時才向圖示服務要圖的元件、引用遠端圖檔的 `<img>`，在限制外部來源的頁面上會空白。圖片與截圖怎麼放進頁面，照平台差異表。
+- **圖示**：從開源圖示庫（預設 Lucide）複製單一圖示的 SVG 原始碼貼進頁面，取到後渲染出來看一眼，名稱不等於圖案。授權全文放在頁尾的 HTML 註解。不用 emoji 當圖示。旁邊已有同義文字的圖示加 `aria-hidden="true"`。
+- **圖解**：用 `<figure>` 包住，`<figcaption>` 一句話講圖的重點，`<svg>` 加 `role="img"` 與內容相同的 `aria-label`；複雜的圖照本檔「文字替代」給文字版。短標籤用 SVG `<text>`，要換行的中文長標籤改用 HTML 排字、SVG 只畫框與線，渲染後查超框。Mermaid 或 Graphviz 的圖預設在本機轉成 SVG 貼進頁面；要在頁面裡載 Mermaid 畫，先照平台差異表確認那種頁面能載 CDN。
+- **比較**：網頁上的比較優先用條狀圖或並排圖，要查確切數字才用表格。
+- **動畫**：只用在步驟或狀態變化，不自動循環；`@media (prefers-reduced-motion: reduce)` 時停掉；不看動畫也要看得懂。能分步呈現時做成點一下前進一步；頁面不能跑腳本時，改用 `<details>` 逐步展開或拆成幾張漸進圖。
+
+### 平台差異
+
+平台行為變了改這張表，不改上面的原則。查證日期與出處見 `design-decisions.md`「畫圖平台」。
+
+| 平台 | 圖片與截圖怎麼放 | 能不能跑頁內腳本、載 CDN | 出處 |
+| --- | --- | --- | --- |
+| Claude Artifact | 不能載遠端主機的圖。單檔發布用 `data:` URI 內嵌；多檔發布可以把圖片當成 Artifact 自己的檔案，用相對路徑引用。單一檔案內嵌數百個不同的 `data:` URI 時，組織外的人打不開 | 能跑頁內腳本。函式庫與字型只能從平台列出的幾個 CDN 載，cdnjs 最保險；jsDelivr 只放行 `/npm/` 等少數路徑，其他路徑會被擋且頁面上沒有錯誤訊息。不能向其他主機要資料 | 發布 Artifact 時平台給 AI 的頁面指引，沒有公開網址 |
+| Orca 對話網頁 | 寫檔案路徑，由 Orca 顯示頁面時填入，不要自己轉 base64。截圖先用新檔名複製到 Orca 對話的暫存資料夾，再寫相對路徑：圖片每次顯示時才讀檔，原檔刪掉或改名就只剩空白框，分享出去的頁面也只帶得走那個資料夾裡的圖 | 沒放本機圖片時：能跑頁內腳本，能從 jsDelivr、unpkg、cdnjs、esm.sh 與 Google Fonts 載函式庫、字型與圖片，不能向外要資料。放了本機圖片後：外部來源全擋，頁內自寫的腳本也不執行，只剩 HTML 與 CSS | [orca-chat-visuals 說明](https://github.com/stablyai/orca/blob/e36d2a2d83/resources/native-chat-visuals/skills/orca-chat-visuals/SKILL.md)、[native-chat-visual-csp.ts](https://github.com/stablyai/orca/blob/e36d2a2d83/src/shared/native-chat/visuals/native-chat-visual-csp.ts) |
+| 本機單檔 HTML | 用 `data:` URI 內嵌；圖片放在旁邊資料夾就變成多檔交付 | 沒有平台限制，CDN 要連網才載得到 | 瀏覽器直接開檔的一般行為，沒有平台文件 |
+
 ## 畫不出圖的環境與平台不明時
 
 - **Teams 訊息、郵件、純文字**：程式碼區塊不會變成圖。關係用條列或表格寫清楚。真的需要圖，附渲染好的圖片，正文給文字替代。
-- **平台不明**：預設用文字。需要圖時可附 Mermaid，多數平台會畫，畫不出來時至少是可讀的程式碼，並給完整文字替代。這是可調預設，知道平台後照該平台的建議改。
+- **平台不明**：預設用文字，交付物是 HTML 頁時不適用。需要圖時可附 Mermaid，多數平台會畫，畫不出來時至少是可讀的程式碼，並給完整文字替代。這是可調預設，知道平台後照該平台的建議改。
 
 ## Graphviz 寫法與共用樣板
 
