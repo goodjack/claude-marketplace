@@ -274,6 +274,7 @@ print(json.dumps(d, indent=2, ensure_ascii=False))
 
 > **適用情境**：Redis DatabaseMemoryUsagePercentage 或 CurrItems 異常成長。
 > **核心原則**：先判斷是「key 數爆炸」還是「單 key value 過大」，再追查 key 來源。
+> **共用 Redis**：同一個 Redis 給多個服務使用時，先照 `references/shared-cache-investigation.md` 用指標分型與部署紀錄鎖定是哪個服務，再對那個服務跑 T5。
 
 **T5-1. 確認成長類型**
 

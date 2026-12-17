@@ -1,6 +1,6 @@
 ---
 name: aws-investigate
-description: 調查 AWS 線上環境的 error、效能劣化與基礎設施異常，以及資安查案（某個 IP 或某把 access key 有沒有存取我們的 AWS、打到哪、拿走什麼）；使用者說「查 IP」「這個 IP 有沒有打我們」「可疑存取」「金鑰被誰用」「有沒有被入侵」「查 log」「看 error」「查線上問題」「這個 trace 發生什麼事」「Redis 暴增」「container crash」「ALB 502」「效能變慢」「部署後異常」「每週 error 統整」「寫事件報告」「incident report」，或提到 WAF、CloudFront log、CloudTrail、GuardDuty 時使用。涵蓋 CloudWatch Logs（Insights + FilterLogEvents）、ALB／WAF／CloudFront Logs（Athena 與 S3）、CloudTrail、GuardDuty、CloudWatch Metrics（Redis/ECS/ALB/RDS）、ECS 容器診斷、CodePipeline 部署比對；支援定期掃描、特定問題調查、資安查案三種入口。
+description: 調查 AWS 線上環境的 error、效能劣化與基礎設施異常，以及資安查案（某個 IP 或某把 access key 有沒有存取我們的 AWS、打到哪、拿走什麼）；使用者說「查 IP」「這個 IP 有沒有打我們」「可疑存取」「金鑰被誰用」「有沒有被入侵」「查 log」「看 error」「查線上問題」「這個 trace 發生什麼事」「Redis 暴增」「共用 Redis 是誰寫的」「container crash」「ALB 502」「效能變慢」「部署後異常」「每週 error 統整」「寫事件報告」「incident report」，或提到 WAF、CloudFront log、CloudTrail、GuardDuty 時使用。涵蓋 CloudWatch Logs（Insights + FilterLogEvents）、ALB／WAF／CloudFront Logs（Athena 與 S3）、CloudTrail、GuardDuty、CloudWatch Metrics（Redis/ECS/ALB/RDS）、ECS 容器診斷、CodePipeline 部署比對；支援定期掃描、特定問題調查、資安查案三種入口。
 argument-hint: "[trace-id, error keyword, IP, access key ID, or 'scan']"
 allowed-tools:
   - Bash(aws *)
@@ -141,11 +141,12 @@ fields @timestamp, @message
 - Log group 對應 → 名稱與實際 tech stack 是否一致
 - 報告與追蹤慣例 → issue tracker 欄位、事件報告格式、團隊 owner 標記方式
 
-產出 `{context_path}`，包含三類內容：
+產出 `{context_path}`，包含以下內容：
 
 1. **Log 格式與操作知識**（影響「怎麼查」）——error log 配對關係、trace ID 格式、欄位存在條件陷阱、API caller 的 duration log 陷阱、log group 名稱 vs 實際 tech stack
 2. **已知行為模式**（影響「怎麼判」）——各觀測層（前端 ALB / 後端 ALB / 前端 CW / 後端 CW / Redis）獨立表格，欄位：模式 | 影響範圍 | 判斷 | 說明 | 發現時間
 3. **報告與追蹤慣例**（影響「怎麼交付」）——issue tracker 命名、owner 標記、報告固定章節、團隊慣用嚴重度定義
+4. **共用快取住戶對照**（選填，有共用 Redis 才需要）——每個 Redis 上住了哪些服務、各用哪個 DB 或 key 前綴、部署紀錄去哪查；欄位見 `references/shared-cache-investigation.md` 第 7 節
 
 **內建流程不符合時**：不要先要求使用者改設定，也不要假設另一套架構。先用探索查詢、Grep/Read、現有 config 找出實際規則；當某個規則可重複使用時，在調查後更新 `context.local.md`。
 
@@ -220,6 +221,7 @@ aws logs describe-log-groups \
 | 「這個 trace 怎麼了」「查這個 error」 | B：特定問題調查 | `query-basics` → `investigation-toolkit` |
 | 「看 ALB」「container crash」 | B → 直接 T1/Scan 4 | `query-basics` → `aws-tools` |
 | 「Redis 暴增」「memory 異常」 | B → 直接 T5 | `query-basics` → `investigation-toolkit`(T5) → `aws-tools` → `metrics-charts` |
+| 「共用 Redis 暴增」「共用快取是誰寫的」「多個服務共用一個 Redis 出問題」 | B → 先歸因再 T5 | `shared-cache-investigation` → `investigation-toolkit`(T5) → `aws-tools` → `metrics-charts` |
 | 「效能變慢」「部署後異常」 | B → 直接 T1 | `query-basics` → `investigation-toolkit`(T1) → `aws-tools` → `metrics-charts` |
 | 「寫事件報告」「incident report」 | 視情境 | `report-guidelines` + `report-template` → `analysis-principles` |
 | 「這個 error 背後有多少 unique request」 | Scan 1 第三·五層 + T2-B | `query-basics`（trace 查詢模式）→ `periodic-scan`（第三·五層）→ `investigation-toolkit`（T2-B） |
@@ -310,13 +312,14 @@ aws logs describe-log-groups \
 
 進入此流程前，依序讀取：
 1. `references/query-basics.md` — Log 格式、CLI 操作、查詢工具選擇
-2. `references/investigation-toolkit.md` — T1-T4 調查工具箱
+2. `references/investigation-toolkit.md` — T1-T5 調查工具箱
+3. `references/shared-cache-investigation.md` — 只在異常落在多個服務共用的 Redis 或快取時讀：歸因順序、清除事件指紋、三方對帳、已知坑
 
 完成調查後（視需要）：
-3. `references/report-guidelines.md` — 撰寫原則
-4. `references/report-template.md` — 報告模板
-5. `references/known-patterns.md` — 比對已知行為
-6. `references/metrics-charts.md` — 產圖附在報告中
+4. `references/report-guidelines.md` — 撰寫原則
+5. `references/report-template.md` — 報告模板
+6. `references/known-patterns.md` — 比對已知行為
+7. `references/metrics-charts.md` — 產圖附在報告中
 
 > `context.local.md` 已在 Phase 0 載入，不需要在此階段重複讀取。
 

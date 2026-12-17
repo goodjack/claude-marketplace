@@ -121,6 +121,7 @@ aws-investigate/
     ├── query-basics.md         # CloudWatch 查詢基礎
     ├── periodic-scan.md        # Scan 1-5 完整流程
     ├── investigation-toolkit.md # T1-T5 深入調查工具
+    ├── shared-cache-investigation.md # 共用 Redis／快取的歸因順序與已知坑
     ├── known-patterns.md       # 跨組織通用的已知行為
     ├── aws-tools.md            # AWS 診斷工具速查
     ├── security-investigation.md # 資安查案流程（IP／金鑰）
